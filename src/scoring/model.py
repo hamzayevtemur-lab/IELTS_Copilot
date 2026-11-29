@@ -81,19 +81,25 @@ class DebertaIELTSScorer(nn.Module):
         model_name: str = "microsoft/deberta-v3-small",
         num_targets: int = 5,
         dropout_rate: float = 0.2,
+        pretrained: bool = True,
     ):
         """
         Inputs:
             model_name: Hugging Face model repository (e.g. 'microsoft/deberta-v3-small' or 'base')
             num_targets: Number of continuous scores to predict (5: TR, CC, LR, GRA, Overall)
             dropout_rate: Probability of dropout regularization (0.2 = 20%)
+            pretrained: Whether to download backbone weights from Hugging Face (set False when loading local state_dict)
         """
         super().__init__()
 
         # Load transformer architecture configuration
         self.config = AutoConfig.from_pretrained(model_name)
-        # Load pretrained bidirectional encoder backbone (768-dim for base/small)
-        self.encoder = AutoModel.from_pretrained(model_name, config=self.config)
+        # Load backbone encoder (from pretrained weights or initialize from config for offline loading)
+        if pretrained:
+            self.encoder = AutoModel.from_pretrained(model_name, config=self.config)
+        else:
+            self.encoder = AutoModel.from_config(self.config)
+
         # Initialize mean pooling layer
         self.pooler = MeanPooling()
 
