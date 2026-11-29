@@ -145,7 +145,8 @@ def train(
         "load_best_model_at_end": True,
         "metric_for_best_model": "mae",
         "greater_is_better": False,
-        "fp16": is_cuda,
+        "fp16": False,                    # DeBERTa-v3 requires FP32 to avoid GradScaler unscale error
+        "bf16": False,
         "logging_steps": 25,
         "report_to": "none",
     }
