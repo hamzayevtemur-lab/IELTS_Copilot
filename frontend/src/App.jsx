@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { PromptHeader } from './components/PromptHeader';
 import { Editor } from './components/Editor';
 import { SuggestionBox } from './components/SuggestionBox';
+import { ScoreCard } from './components/ScoreCard';
 import { useWordCount } from './hooks/useWordCount';
 import { useAutocomplete } from './hooks/useAutocomplete';
 import { checkBackendHealth } from './services/api';
@@ -66,7 +67,7 @@ export default function App() {
             <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700/60">
               <span className={`w-2 h-2 rounded-full ${backendStatus === 'online' ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`} />
               <span className="text-slate-300 font-mono text-[11px]">
-                {backendStatus === 'online' ? 'Qwen2.5-1.5B (Band 8+)' : 'Backend Offline (Run main.py)'}
+                {backendStatus === 'online' ? 'Dual AI: Qwen Copilot + DeBERTa Scorer' : 'Backend Offline (Run main.py)'}
               </span>
             </div>
           </div>
@@ -106,8 +107,15 @@ export default function App() {
           </div>
         </div>
 
-        {/* Sidebar: IELTS Task 2 Criteria Guide (Right Column) */}
+        {/* Sidebar: IELTS Task 2 Criteria Guide & Assessment (Right Column) */}
         <div className="space-y-6">
+          {/* Live AI Essay Scorer Component */}
+          <ScoreCard
+            question={question}
+            draft={draft}
+            wordCount={wordStats.wordCount}
+          />
+
           {/* Target Assessment Card */}
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
             <h3 className="font-semibold text-sm text-slate-200 flex items-center gap-2 mb-3">

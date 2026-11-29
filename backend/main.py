@@ -12,7 +12,9 @@ if str(PROJECT_ROOT) not in sys.path:
 
 
 from backend.routers.autocomplete import router as autocomplete_router
+from backend.routers.evaluation import router as evaluation_router
 from backend.services.model_service import ModelService
+from backend.services.scoring_service import ScoringService
 
 
 
@@ -20,16 +22,20 @@ from backend.services.model_service import ModelService
 async def lifespan(app: FastAPI):
     """
     FastAPI Lifespan context manager.
-    Initializes the model once at server startup and cleans up on shutdown.
+    Initializes models once at server startup and cleans up on shutdown.
     """
 
     print("\n" + "=" * 60)
     print("🚀 Initializing IELTS Writing Copilot API...")
     print("=" * 60)
 
-    # Load model into RAM on server startup
-    service = ModelService.get_instance()
-    service.initialize()
+    # 1. Load Autocomplete model into RAM
+    autocomplete_service = ModelService.get_instance()
+    autocomplete_service.initialize()
+
+    # 2. Load DeBERTa IELTS Multi-Criteria Scorer into RAM
+    scoring_service = ScoringService.get_instance()
+    scoring_service.initialize()
 
     print("\n Backend is ready to accept requests on http://0.0.0.0:8000")
     print(" Interactive Swagger Docs available at http://localhost:8000/docs\n")
@@ -43,7 +49,7 @@ async def lifespan(app: FastAPI):
 # Create FastAPI application
 app=FastAPI(
     title="IELTS Writing Copilot API",
-    description="Real-time context-aware autocomplete backend powered by fine-tuned Qwen2.5-1.5B.",
+    description="Real-time context-aware autocomplete backend powered by fine-tuned Qwen2.5-1.5B, plus automated multi-criteria scoring powered by fine-tuned DeBERTa-v3.",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -66,6 +72,7 @@ app.add_middleware(
 
 # Mount Routers
 app.include_router(autocomplete_router)
+app.include_router(evaluation_router)
 
 
 
@@ -76,7 +83,8 @@ async def root():
         "service": "IELTS Writing Copilot API",
         "status": "online",
         "docs": "/docs",
-        "model": ModelService.get_instance().model_name,
+        "autocomplete_model": ModelService.get_instance().model_name,
+        "scoring_ready": ScoringService.get_instance().is_ready,
     }
 
 
@@ -84,11 +92,14 @@ async def root():
 @app.get("/health", tags=["Health"])
 async def health_check():
     """Health check endpoint for Docker / orchestration."""
-    service = ModelService.get_instance()
+    autocomplete_service = ModelService.get_instance()
+    scoring_service = ScoringService.get_instance()
     return {
         "status": "healthy",
-        "model_loaded": service.engine is not None,
-        "model_name": service.model_name,
+        "autocomplete_loaded": autocomplete_service.engine is not None,
+        "autocomplete_model": autocomplete_service.model_name,
+        "scoring_loaded": scoring_service.is_ready,
+        "scoring_model": "microsoft/deberta-v3-small (Fine-Tuned)",
     }
 
 

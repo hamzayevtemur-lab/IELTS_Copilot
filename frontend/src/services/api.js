@@ -85,3 +85,24 @@ export async function checkBackendHealth() {
     return { status: 'offline', model_loaded: false };
   }
 }
+
+/**
+ * Sends question and essay to the fine-tuned DeBERTa-v3 multi-criteria scoring endpoint.
+ * Returns overall band and breakdown across TR, CC, LR, and GRA.
+ */
+export async function scoreEssay({ question, essay }) {
+  const response = await fetch(`${API_BASE}/api/score`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ question, essay }),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ detail: 'Scoring request failed' }));
+    throw new Error(errorData.detail || `Server error (HTTP ${response.status})`);
+  }
+
+  return await response.json();
+}
