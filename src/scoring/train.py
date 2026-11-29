@@ -126,28 +126,33 @@ def train(
     print("Initializing DebertaIELTSScorer architecture...")
     model = DebertaIELTSScorer(model_name=model_name, num_targets=5)
 
-    # Step 4: Configure Hugging Face TrainingArguments
-    training_args=TrainingArguments(
-        output_dir=output_dir,
-        num_train_epochs=num_epochs,
-        per_device_train_batch_size=batch_size,
-        per_device_eval_batch_size=batch_size,
-        learning_rate=learning_rate,
-        weight_decay=0.01,
-        warmup_ratio=0.1,                # 10% warmup steps prevents early gradient explosion
-        evaluation_strategy="epoch",      # Evaluate at the end of each epoch
-        save_strategy="epoch",            # Save checkpoint at the end of each epoch
-        save_total_limit=2,               # Keep only top 2 checkpoints
-        load_best_model_at_end=True,      # Automatically restore weights with lowest validation MAE
-        metric_for_best_model="mae",
-        greater_is_better=False,          # Lower MAE is better
-        fp16=is_cuda,                     # Mixed precision acceleration if GPU is available
-        logging_steps=25,
-        report_to="none",                 # Disable wandb/external telemetry
-    )
+    # Step 4: Configure Hugging Face TrainingArguments (compatible across transformers versions)
+    import inspect
+    sig = inspect.signature(TrainingArguments.__init__)
+    eval_key = "eval_strategy" if "eval_strategy" in sig.parameters else "evaluation_strategy"
+
+    args_dict = {
+        "output_dir": output_dir,
+        "num_train_epochs": num_epochs,
+        "per_device_train_batch_size": batch_size,
+        "per_device_eval_batch_size": batch_size,
+        "learning_rate": learning_rate,
+        "weight_decay": 0.01,
+        "warmup_steps": 100,
+        eval_key: "epoch",
+        "save_strategy": "epoch",
+        "save_total_limit": 2,
+        "load_best_model_at_end": True,
+        "metric_for_best_model": "mae",
+        "greater_is_better": False,
+        "fp16": is_cuda,
+        "logging_steps": 25,
+        "report_to": "none",
+    }
+    training_args = TrainingArguments(**args_dict)
 
     # Step 5: Initialize Trainer
-    rainer = Trainer(
+    trainer = Trainer(
         model=model,
         args=training_args,
         train_dataset=train_dataset,
