@@ -99,13 +99,25 @@ class DebertaIELTSScorer(nn.Module):
 
         hidden_size = self.config.hidden_size  # Typically 768 for small/base
 
-        # Multi-output regression head: projects [batch, 768] -> [batch, 256] -> [batch, 5]
+        # Multi-output regression head with LayerNorm stabilization
         self.regressor = nn.Sequential(
+            nn.LayerNorm(hidden_size),       # Normalizes pooled embeddings to prevent gradient explosion
             nn.Linear(hidden_size, 256),     # Compress 768 features to 256
             nn.GELU(),                       # Gaussian Error Linear Unit activation
             nn.Dropout(dropout_rate),        # Prevents overfitting to training essays
             nn.Linear(256, num_targets),     # Output 5 continuous scores
         )
+
+        # Initialize head weights with small standard deviation
+        init_range = getattr(self.config, "initializer_range", 0.02)
+        for m in self.regressor.modules():
+            if isinstance(m, nn.Linear):
+                nn.init.normal_(m.weight, mean=0.0, std=init_range)
+                if m.bias is not None:
+                    nn.init.zeros_(m.bias)
+            elif isinstance(m, nn.LayerNorm):
+                nn.init.ones_(m.weight)
+                nn.init.zeros_(m.bias)
 
         # Loss function: Smooth L1 Loss (Huber Loss)
         # - Behavers like MSE (quadratic) for small errors (smooth gradient updates)

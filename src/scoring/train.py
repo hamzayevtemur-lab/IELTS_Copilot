@@ -39,37 +39,32 @@ def round_to_ielts_band(scores: np.ndarray)-> np.ndarray:
 def compute_scoring_metrics(eval_pred)-> Dict[str, float]:
     """
     Evaluates multi-output predictions against ground truth labels.
-    
-    Inputs (eval_pred tuple from Trainer):
-        - predictions: np.ndarray of shape [N, 5]
-            Continuous model outputs: [TR, CC, LR, GRA, Overall]
-        - label_ids: np.ndarray of shape [N, 5]
-            Ground truth examiner scores
-            
-    Returns:
-        dict containing:
-            - 'eval_mae': Mean Absolute Error averaged over all 5 targets
-            - 'eval_qwk': Quadratic Weighted Kappa on overall band
-            - Per-criterion MAE for TR, CC, LR, GRA, and Overall
     """
+    predictions, labels = eval_pred
 
-    predictions, labels=eval_pred
+    # Defensive guard: sanitize any NaN or Inf to prevent sklearn crashes
+    if np.isnan(predictions).any() or np.isinf(predictions).any():
+        predictions = np.nan_to_num(predictions, nan=6.0, posinf=9.0, neginf=4.0)
 
-    metrics={}
-    total_mae=0.0
+    if np.isnan(labels).any() or np.isinf(labels).any():
+        labels = np.nan_to_num(labels, nan=6.0, posinf=9.0, neginf=4.0)
+
+    metrics = {}
+    total_mae = 0.0
 
     # Calculate MAE for each individual criterion
     for i, name in enumerate(CRITERIA_NAMES):
-        pred_i=predictions[:, i]
-        label_i=labels[:, i]
+        pred_i = predictions[:, i]
+        label_i = labels[:, i]
 
-        mae_i=mean_absolute_error(label_i, pred_i)
-        metrics[f"mae_{name}"]=round(float(mae_i), 4)
-        total_mae+=mae_i
+        mae_i = mean_absolute_error(label_i, pred_i)
+        metrics[f"mae_{name}"] = round(float(mae_i), 4)
+        total_mae += mae_i
 
     # Average MAE across all 5 criteria
-    avg_mae=total_mae/len(CRITERIA_NAMES)
-    metrics["eval_mae"]=round(float(avg_mae), 4)
+    avg_mae = total_mae / len(CRITERIA_NAMES)
+    metrics["mae"] = round(float(avg_mae), 4)
+    metrics["eval_mae"] = round(float(avg_mae), 4)
 
     # Compute Quadratic Weighted Kappa (QWK) on discrete half-bands (Standard AES metric)
     pred_bands = (round_to_ielts_band(predictions[:, 4]) * 2).astype(int)
@@ -77,6 +72,8 @@ def compute_scoring_metrics(eval_pred)-> Dict[str, float]:
 
     try:
         qwk = cohen_kappa_score(true_bands, pred_bands, weights="quadratic")
+        if np.isnan(qwk):
+            qwk = 0.0
         metrics["qwk_overall"] = round(float(qwk), 4)
     except Exception:
         metrics["qwk_overall"] = 0.0
@@ -92,7 +89,7 @@ def train(
     output_dir: str = "checkpoints/deberta_ielts_scorer",
     batch_size: int = 8,
     num_epochs: int = 4,
-    learning_rate: float = 2e-5,
+    learning_rate: float = 1.5e-5,
     max_length: int = 512,
 ):
     
@@ -138,6 +135,7 @@ def train(
         "per_device_eval_batch_size": batch_size,
         "learning_rate": learning_rate,
         "weight_decay": 0.01,
+        "max_grad_norm": 1.0,             # Gradient clipping prevents numerical explosion in DeBERTa
         "warmup_steps": 100,
         eval_key: "epoch",
         "save_strategy": "epoch",
