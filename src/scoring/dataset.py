@@ -14,6 +14,14 @@ TARGET_COLUMNS = [
 ]
 
 
+def round_to_ielts_band(scores):
+    """
+    Rounds continuous predicted scores to standard IELTS half-bands (e.g. 6.5, 7.0, 7.5).
+    """
+    import numpy as np
+    return np.clip(np.round(scores * 2.0) / 2.0, 0.0, 9.0)
+
+
 class IELTSScoringDataset(Dataset):
     """
     PyTorch Dataset for multi-criteria IELTS essay scoring.
