@@ -89,7 +89,7 @@ def train(
     output_dir: str = "checkpoints/deberta_ielts_scorer",
     batch_size: int = 8,
     num_epochs: int = 4,
-    learning_rate: float = 1.5e-5,
+    learning_rate: float = 1e-5,
     max_length: int = 512,
 ):
     
@@ -135,8 +135,11 @@ def train(
         "per_device_eval_batch_size": batch_size,
         "learning_rate": learning_rate,
         "weight_decay": 0.01,
+        "adam_epsilon": 1e-6,             # Microsoft official recommendation for DeBERTa-v3 numerical stability
+        "adam_beta1": 0.9,
+        "adam_beta2": 0.98,               # Microsoft recommended beta2 for DeBERTa-v3
         "max_grad_norm": 1.0,             # Gradient clipping prevents numerical explosion in DeBERTa
-        "warmup_steps": 100,
+        "warmup_steps": 150,              # Gentle warmup over first 150 steps
         eval_key: "epoch",
         "save_strategy": "epoch",
         "save_total_limit": 2,
